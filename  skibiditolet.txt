@@ -1,0 +1,129 @@
+local whitelist = {"Hitbox", "Skill", "Z", "X"}
+local enabled = false -- ✅ Auto TẮT khi mở lên
+local attackDelay = 0.000000000000000000000000000000000000000000000000000000000000000000000001 -- ✅ Tốc độ tấn công mặc định là 0.001s
+
+-- GUI Setup
+local player = game.Players.LocalPlayer
+local screenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+screenGui.Name = "AutoAttackGUI"
+
+local mainFrame = Instance.new("Frame", screenGui)
+mainFrame.Size = UDim2.new(0, 150, 0, 180)
+mainFrame.Position = UDim2.new(0.02, 0, 0.5, -90)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BackgroundTransparency = 0.3
+mainFrame.Active = true
+mainFrame.Draggable = true
+
+local toggleButton = Instance.new("TextButton", mainFrame)
+toggleButton.Size = UDim2.new(0, 130, 0, 40)
+toggleButton.Position = UDim2.new(0.1, 0, 0.05, 0)
+toggleButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.Font = Enum.Font.SourceSansBold
+toggleButton.TextSize = 16
+toggleButton.Text = "AUTO: OFF"
+
+local speedLabel = Instance.new("TextLabel", mainFrame)
+speedLabel.Size = UDim2.new(0, 130, 0, 20)
+speedLabel.Position = UDim2.new(0.1, 0, 0.4, 0)
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedLabel.Font = Enum.Font.SourceSans
+speedLabel.TextSize = 14
+
+local decreaseButton = Instance.new("TextButton", mainFrame)
+decreaseButton.Size = UDim2.new(0, 60, 0, 20)
+decreaseButton.Position = UDim2.new(0.1, 0, 0.6, 0)
+decreaseButton.BackgroundColor3 = Color3.fromRGB(100, 100, 255)
+decreaseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+decreaseButton.Font = Enum.Font.SourceSansBold
+decreaseButton.TextSize = 14
+decreaseButton.Text = "-"
+
+local increaseButton = Instance.new("TextButton", mainFrame)
+increaseButton.Size = UDim2.new(0, 60, 0, 20)
+increaseButton.Position = UDim2.new(0.6, 0, 0.6, 0)
+increaseButton.BackgroundColor3 = Color3.fromRGB(100, 255, 100)
+increaseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+increaseButton.Font = Enum.Font.SourceSansBold
+increaseButton.TextSize = 14
+increaseButton.Text = "+"
+
+local closeButton = Instance.new("TextButton", mainFrame)
+closeButton.Size = UDim2.new(0, 130, 0, 30)
+closeButton.Position = UDim2.new(0.1, 0, 0.8, 0)
+closeButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.Font = Enum.Font.SourceSansBold
+closeButton.TextSize = 14
+closeButton.Text = "ĐÓNG GUI"
+
+-- Cập nhật tốc độ
+local function updateSpeedLabel()
+    speedLabel.Text = "Tốc độ: " .. string.format("%.3f", attackDelay) .. "s"
+end
+updateSpeedLabel()
+
+increaseButton.MouseButton1Click:Connect(function()
+    attackDelay = math.max(0.001, attackDelay - 0.01)
+    updateSpeedLabel()
+end)
+
+decreaseButton.MouseButton1Click:Connect(function()
+    attackDelay = attackDelay + 0.01
+    updateSpeedLabel()
+end)
+
+toggleButton.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    toggleButton.BackgroundColor3 = enabled and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(200, 50, 50)
+    toggleButton.Text = enabled and "AUTO: ON" or "AUTO: OFF"
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+    screenGui:Destroy()
+end)
+
+-- ANTI KICK: Chỉ cho phép remote chứa từ khóa trong whitelist
+local function isSafeRemote(remote)
+    for _, keyword in ipairs(whitelist) do
+        if remote.Name:find(keyword) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Auto Attack Loop
+task.spawn(function()
+    while true do
+        task.wait(attackDelay)
+        if not enabled then continue end
+
+        for _, otherPlayer in ipairs(game.Players:GetPlayers()) do
+            if otherPlayer ~= player and otherPlayer.Character then
+                local containers = {
+                    otherPlayer.Character,
+                    otherPlayer:FindFirstChildOfClass("Backpack")
+                }
+
+                for _, container in ipairs(containers) do
+                    if container then
+                        for _, tool in ipairs(container:GetChildren()) do
+                            if tool:IsA("Tool") then
+                                for _, v in ipairs(tool:GetChildren()) do
+                                    if v:IsA("RemoteEvent") and isSafeRemote(v) then
+                                        pcall(function()
+                                            v:FireServer()
+                                        end)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
